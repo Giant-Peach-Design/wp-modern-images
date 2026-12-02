@@ -7,6 +7,7 @@ class Cache
     private static ?Cache $instance = null;
     private string $cachePath;
     private string $cacheUrl;
+    private string $workPath;
 
     public static function getInstance(): Cache
     {
@@ -21,6 +22,7 @@ class Cache
     {
         $this->cachePath = $this->resolveCachePath();
         $this->cacheUrl = $this->resolveCacheUrl();
+        $this->workPath = $this->resolveWorkPath();
         $this->ensureCacheDirectoryExists();
     }
 
@@ -46,6 +48,22 @@ class Cache
         return apply_filters('gp_modern_images_cache_url', $url);
     }
 
+    /**
+     * Scratch space for locks, ImageMagick temp files, failure markers and the
+     * pending queue. It sits beside the cache rather than inside it because
+     * the cache directory is usually web-readable and none of this should be.
+     */
+    private function resolveWorkPath(): string
+    {
+        if (defined('WP_MODERN_IMAGES_WORK_DIR')) {
+            $path = WP_MODERN_IMAGES_WORK_DIR;
+        } else {
+            $path = untrailingslashit($this->cachePath) . '-work';
+        }
+
+        return untrailingslashit(apply_filters('gp_modern_images_work_path', $path));
+    }
+
     private function ensureCacheDirectoryExists(): void
     {
         if (!file_exists($this->cachePath)) {
@@ -61,6 +79,26 @@ class Cache
     public function getCacheUrl(): string
     {
         return $this->cacheUrl;
+    }
+
+    /**
+     * A subdirectory of the work path (locks, tmp, failed, pending), created
+     * on first use.
+     */
+    public function getWorkDir(string $name): string
+    {
+        $dir = $this->workPath . '/' . $name;
+
+        if (!is_dir($dir)) {
+            wp_mkdir_p($dir);
+        }
+
+        return $dir;
+    }
+
+    public function getWorkPath(): string
+    {
+        return $this->workPath;
     }
 
     public function getFileUrl(string $relativePath): string
@@ -99,6 +137,8 @@ class Cache
 
     public function fileExists(string $relativePath): bool
     {
-        return file_exists($this->getFilePath($relativePath));
+        $path = $this->getFilePath($relativePath);
+
+        return $path !== '' && file_exists($path);
     }
 }

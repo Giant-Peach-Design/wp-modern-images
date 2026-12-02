@@ -89,7 +89,7 @@ class Image
 
     private function generateSource(int $imageId, array $config, string $format, int $breakpoint): ?string
     {
-        $url1x = $this->processor->process($imageId, $config, $format);
+        $url1x = $this->processor->url($imageId, $config, $format);
         if (!$url1x) {
             return null;
         }
@@ -101,7 +101,7 @@ class Image
                 'w' => $config['w'] * 2,
                 'h' => $config['h'] * 2,
             ]);
-            $url2x = $this->processor->process($imageId, $retinaConfig, $format);
+            $url2x = $this->processor->url($imageId, $retinaConfig, $format);
             if ($url2x) {
                 $srcset .= ', ' . esc_url($url2x) . ' 2x';
             }
@@ -127,7 +127,7 @@ class Image
 
         $originalFormat = $this->processor->getOriginalFormat($imageId);
 
-        $url1x = $this->processor->process($imageId, $config, $originalFormat);
+        $url1x = $this->processor->url($imageId, $config, $originalFormat);
         if (!$url1x) {
             return '';
         }
@@ -139,7 +139,7 @@ class Image
                 'w' => $config['w'] * 2,
                 'h' => $config['h'] * 2,
             ]);
-            $url2x = $this->processor->process($imageId, $retinaConfig, $originalFormat);
+            $url2x = $this->processor->url($imageId, $retinaConfig, $originalFormat);
             if ($url2x) {
                 $srcset .= ', ' . esc_url($url2x) . ' 2x';
             }

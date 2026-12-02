@@ -11,13 +11,51 @@ class ImageServer
         $this->cache = Cache::getInstance();
     }
 
-    public function serve(string $imagePath): void
+    /**
+     * Serve /img/<cache path>. A cached file is served as-is. A missing one is
+     * built on the spot if the request carries a valid signature; if the
+     * build is busy or fails, the visitor is redirected to the original
+     * upload so they still see an image.
+     */
+    public function serve(string $imagePath, array $query = []): void
     {
         $filePath = $this->cache->getFilePath($imagePath);
 
-        if ($filePath === '' || !file_exists($filePath)) {
-            status_header(404);
-            exit;
+        if ($filePath === '') {
+            $this->notFound();
+        }
+
+        if (!file_exists($filePath)) {
+            $this->buildOrFallBack($imagePath, $query);
+            clearstatcache();
+        }
+
+        $this->sendFile($filePath);
+    }
+
+    private function buildOrFallBack(string $imagePath, array $query): void
+    {
+        $processor = ImageProcessor::getInstance();
+        $params = $processor->paramsFromRequest($imagePath, $query);
+
+        if ($params === null) {
+            $this->notFound();
+        }
+
+        $sourcePath = ImageProcessor::sourceFromCachePath($imagePath);
+        $result = (new Generator())->build($imagePath, $sourcePath, $params);
+
+        if ($result === Generator::BUILT || $result === Generator::EXISTS) {
+            return;
+        }
+
+        $this->redirectToOriginal($processor->getSourceUrl($sourcePath));
+    }
+
+    private function sendFile(string $filePath): void
+    {
+        if (!file_exists($filePath)) {
+            $this->notFound();
         }
 
         // Rejecting '..' in the requested path is not enough on its own: a
@@ -28,8 +66,7 @@ class ImageServer
         $cacheRoot = realpath($this->cache->getCachePath());
 
         if ($realPath === false || $cacheRoot === false) {
-            status_header(404);
-            exit;
+            $this->notFound();
         }
 
         // realpath() returns backslash-separated paths on Windows, so fold
@@ -38,8 +75,7 @@ class ImageServer
         $cacheRoot = rtrim(str_replace('\\', '/', $cacheRoot), '/') . '/';
 
         if (strpos($realPath, $cacheRoot) !== 0) {
-            status_header(404);
-            exit;
+            $this->notFound();
         }
 
         $filePath = $realPath;
@@ -50,8 +86,7 @@ class ImageServer
         $mimeType = $this->getMimeType($filePath);
 
         if ($mimeType === null) {
-            status_header(404);
-            exit;
+            $this->notFound();
         }
 
         $fileSize = filesize($filePath);
@@ -65,6 +100,7 @@ class ImageServer
         }
 
         // Set headers
+        status_header(200);
         header('Content-Type: ' . $mimeType);
         header('Content-Length: ' . $fileSize);
         header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $lastModified) . ' GMT');
@@ -73,6 +109,25 @@ class ImageServer
         header('Expires: ' . gmdate('D, d M Y H:i:s', time() + 31536000) . ' GMT');
 
         readfile($filePath);
+        exit;
+    }
+
+    /**
+     * Temporary: the optimised variant will exist on a later request, so
+     * nothing may cache this redirect.
+     */
+    private function redirectToOriginal(string $url): void
+    {
+        nocache_headers();
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        wp_redirect($url, 302, 'WP Modern Images');
+        exit;
+    }
+
+    private function notFound(): void
+    {
+        status_header(404);
+        nocache_headers();
         exit;
     }
 
