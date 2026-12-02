@@ -20,6 +20,7 @@ class Generator
     public const EXISTS = 'exists';
     public const BUSY = 'busy';
     public const FAILED = 'failed';
+    public const SKIPPED = 'skipped';
 
     private const FAILURE_TTL = 600;
 
@@ -44,6 +45,11 @@ class Generator
         if ($this->cache->fileExists($cachePath)) {
             Queue::remove($cachePath);
             return self::EXISTS;
+        }
+
+        if (ImageProcessor::isPassthroughSource($sourcePath)) {
+            Queue::remove($cachePath);
+            return self::SKIPPED;
         }
 
         if (!$blocking && $this->recentlyFailed($cachePath)) {

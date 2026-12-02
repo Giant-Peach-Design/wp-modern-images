@@ -43,6 +43,13 @@ class ImageServer
         }
 
         $sourcePath = ImageProcessor::sourceFromCachePath($imagePath);
+
+        // Signed GIF URLs from before GIFs were passed through may still be
+        // in cached pages: send them to the original rather than build.
+        if (ImageProcessor::isPassthroughSource($sourcePath)) {
+            $this->redirectToOriginal($processor->getSourceUrl($sourcePath));
+        }
+
         $result = (new Generator())->build($imagePath, $sourcePath, $params);
 
         if ($result === Generator::BUILT || $result === Generator::EXISTS) {
