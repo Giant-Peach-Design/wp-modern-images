@@ -148,6 +148,42 @@ Then use in your Blade templates:
 @gpImage($image_id, $sizes, ['picture_class' => 'hero', 'img_class' => 'hero__img'])
 ```
 
+## How images are built
+
+Rendering `gp_image()` never processes an image. Each variant gets a URL under
+`/img/`; if the variant is already cached that URL is served straight from the
+cache, and if not, the URL carries signed build parameters
+(`?iw=…&ih=…&fit=…&fm=…&q=…&sig=…`) and the variant is built on its first
+request. The URL is the same either way, so page caches stay valid.
+
+Builds are kept cheap and bounded:
+
+- Only one request builds a given variant; others wait a few seconds for it.
+- At most 2 variants build at once per site (`gp_modern_images_max_concurrent`).
+- When busy, or if a build fails, the request is redirected (302, uncached) to
+  the original upload so the visitor still sees the image. Failed variants are
+  not retried for 10 minutes.
+- Sizes are never upscaled past the source image (retina 2x included).
+- ImageMagick runs single-threaded and keeps its temp files in the work
+  directory, which an hourly cron job cleans.
+
+Unsigned or tampered build URLs return 404, so nobody can ask the server to
+render arbitrary sizes.
+
+## WP-CLI
+
+```bash
+wp modern-images warm                     # build every variant pages have asked for but that isn't built yet
+wp modern-images warm --attachment=123    # just one attachment's variants
+wp modern-images status                   # cache size, pending queue, temp files
+wp modern-images clean                    # remove temp files, stale locks, failure markers
+wp modern-images clean --cache --yes      # also delete every built variant
+```
+
+Variants join the pending queue the first time a page renders them, so visit
+the page (or let traffic do it) and then run `warm` to build them from the CLI
+instead of in visitors' requests.
+
 ## Configuration
 
 ### Cache Directory
@@ -167,6 +203,18 @@ add_filter('gp_modern_images_cache_path', function($path) {
 });
 ```
 
+### Work Directory
+
+Locks, temp files, failure markers and the pending queue live beside the cache
+in `wp-content/cache/wp-modern-images-work/`. Nothing links to it, but it is inside `wp-content`, so point it outside the web root if that matters to you. Override with
+`WP_MODERN_IMAGES_WORK_DIR` or the `gp_modern_images_work_path` filter.
+
+### Signing Key
+
+Build URLs are signed with a key derived from `wp_salt('auth')`. Set
+`WP_MODERN_IMAGES_SIGN_KEY` to use your own; changing either invalidates
+signed URLs in cached pages (they will 404 until the pages are regenerated).
+
 ## Filters
 
 | Filter | Description |
@@ -175,6 +223,10 @@ add_filter('gp_modern_images_cache_path', function($path) {
 | `gp_modern_images_cache_url` | Modify cache directory URL |
 | `gp_modern_images_default_options` | Modify default options |
 | `gp_modern_images_picture_html` | Modify final HTML output |
+| `gp_modern_images_work_path` | Modify the work directory path |
+| `gp_modern_images_max_concurrent` | Max variants built at once per site (default 2) |
+| `gp_modern_images_lock_wait` | Seconds to wait for another request building the same variant (default 5) |
+| `gp_modern_images_max_image_size` | Max output size in pixels, w×h (default 4096×4096) |
 
 ## Requirements
 

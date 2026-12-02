@@ -4,6 +4,8 @@ namespace Giantpeach\WpModernImages;
 
 class Plugin
 {
+    public const CLEANUP_HOOK = 'gp_modern_images_cleanup';
+
     private static ?Plugin $instance = null;
 
     public static function init(): Plugin
@@ -29,9 +31,17 @@ class Plugin
     private function registerHooks(): void
     {
         add_action('init', [$this, 'addRewriteRules']);
+        add_action('init', [$this, 'scheduleCleanup']);
         add_filter('query_vars', [$this, 'addQueryVars']);
-        add_action('template_redirect', [$this, 'handleImageRequest']);
+        // parse_request runs before WP_Query, so image requests skip the main
+        // query entirely.
+        add_action('parse_request', [$this, 'handleImageRequest']);
         add_filter('redirect_canonical', [$this, 'preventTrailingSlashRedirect'], 10, 2);
+        add_action(self::CLEANUP_HOOK, [Generator::class, 'cleanup']);
+
+        if (defined('WP_CLI') && WP_CLI) {
+            \WP_CLI::add_command('modern-images', CliCommand::class);
+        }
     }
 
     public function addRewriteRules(): void
@@ -49,16 +59,16 @@ class Plugin
         return $vars;
     }
 
-    public function handleImageRequest(): void
+    public function handleImageRequest(\WP $wp): void
     {
-        $imagePath = get_query_var('gp_image_path');
+        $imagePath = $wp->query_vars['gp_image_path'] ?? '';
 
-        if (!$imagePath) {
+        if (!$imagePath || !is_string($imagePath)) {
             return;
         }
 
         $server = new ImageServer();
-        $server->serve($imagePath);
+        $server->serve($imagePath, wp_unslash($_GET));
     }
 
     public function preventTrailingSlashRedirect($redirect_url, $requested_url)
@@ -70,6 +80,13 @@ class Plugin
         return $redirect_url;
     }
 
+    public function scheduleCleanup(): void
+    {
+        if (!wp_next_scheduled(self::CLEANUP_HOOK)) {
+            wp_schedule_event(time() + HOUR_IN_SECONDS, 'hourly', self::CLEANUP_HOOK);
+        }
+    }
+
     public static function activate(): void
     {
         $instance = self::init();
@@ -79,6 +96,7 @@ class Plugin
 
     public static function deactivate(): void
     {
+        wp_clear_scheduled_hook(self::CLEANUP_HOOK);
         flush_rewrite_rules();
     }
 }
