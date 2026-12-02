@@ -42,18 +42,26 @@ class Image
             return '';
         }
 
-        $sources = $this->generateSources();
-        $fallbackImg = $this->generateFallbackImg();
+        // GIFs are served as uploaded: resizing one means resizing every
+        // frame, which took minutes and gigabytes for a 750px animated banner,
+        // and a WebP or resized copy would lose the animation anyway.
+        if ($this->processor->isPassthrough($this->imageId)) {
+            $sources = [];
+            $fallbackImg = $this->generateOriginalImg();
+        } else {
+            $sources = $this->generateSources();
+            $fallbackImg = $this->generateFallbackImg();
+        }
 
-        if (empty($sources) || empty($fallbackImg)) {
+        if (empty($fallbackImg)) {
             return '';
         }
 
         $pictureClass = $this->options['picture_class'] ? ' class="' . esc_attr($this->options['picture_class']) . '"' : '';
 
         $html = '<picture' . $pictureClass . '>' . "\n";
-        $html .= implode("\n", $sources);
-        $html .= "\n" . $fallbackImg;
+        $html .= $sources ? implode("\n", $sources) . "\n" : '';
+        $html .= $fallbackImg;
         $html .= "\n</picture>";
 
         return apply_filters('gp_modern_images_picture_html', $html, $this->imageId, $this->sizes, $this->options);
@@ -116,6 +124,38 @@ class Image
             $srcset,
             esc_attr($mimeType)
         );
+    }
+
+    private function generateOriginalImg(): string
+    {
+        $url = wp_get_attachment_url($this->imageId);
+
+        if (!$url) {
+            return '';
+        }
+
+        return sprintf(
+            '<img src="%s" alt="%s"%s%s>',
+            esc_url($url),
+            esc_attr($this->altText()),
+            $this->imgClassAttr(),
+            $this->loadingAttr()
+        );
+    }
+
+    private function altText(): string
+    {
+        return $this->options['alt'] ?: (string) get_post_meta($this->imageId, '_wp_attachment_image_alt', true);
+    }
+
+    private function imgClassAttr(): string
+    {
+        return $this->options['img_class'] ? ' class="' . esc_attr($this->options['img_class']) . '"' : '';
+    }
+
+    private function loadingAttr(): string
+    {
+        return $this->options['loading'] ? ' loading="' . esc_attr($this->options['loading']) . '"' : '';
     }
 
     private function generateFallbackImg(): string

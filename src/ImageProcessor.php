@@ -79,6 +79,11 @@ class ImageProcessor
      */
     public function url(int $attachmentId, array $config, string $format): ?string
     {
+        // Art-directed breakpoints pointing at a GIF are left out; see isPassthrough().
+        if ($this->isPassthrough($attachmentId)) {
+            return null;
+        }
+
         $variant = $this->variant($attachmentId, $config, $format);
 
         if ($variant === null) {
@@ -270,6 +275,21 @@ class ImageProcessor
         }
 
         return hash('sha256', 'gp-modern-images|' . wp_salt('auth'));
+    }
+
+    /**
+     * Attachments that are never processed and are served as uploaded.
+     * GIFs: Glide resizes every frame of an animation, which is extremely
+     * slow and memory-hungry, and the result loses the animation anyway.
+     */
+    public function isPassthrough(int $attachmentId): bool
+    {
+        return get_post_mime_type($attachmentId) === 'image/gif';
+    }
+
+    public static function isPassthroughSource(string $sourcePath): bool
+    {
+        return strtolower(pathinfo($sourcePath, PATHINFO_EXTENSION)) === 'gif';
     }
 
     public function getOriginalFormat(int $attachmentId): string

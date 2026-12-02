@@ -47,7 +47,7 @@ class CliCommand
         }
 
         $generator = new Generator();
-        $counts = [Generator::BUILT => 0, Generator::EXISTS => 0, Generator::FAILED => 0, Generator::BUSY => 0];
+        $counts = [Generator::BUILT => 0, Generator::EXISTS => 0, Generator::FAILED => 0, Generator::BUSY => 0, Generator::SKIPPED => 0];
         $progress = WP_CLI\Utils\make_progress_bar('Building variants', count($entries));
 
         foreach ($entries as $entry) {
@@ -64,9 +64,10 @@ class CliCommand
         $progress->finish();
 
         $message = sprintf(
-            'Built %d, already existed %d, failed %d.',
+            'Built %d, already existed %d, skipped %d (GIF), failed %d.',
             $counts[Generator::BUILT],
             $counts[Generator::EXISTS],
+            $counts[Generator::SKIPPED],
             $counts[Generator::FAILED]
         );
 

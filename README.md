@@ -164,6 +164,9 @@ Builds are kept cheap and bounded:
   the original upload so the visitor still sees the image. Failed variants are
   not retried for 10 minutes.
 - Sizes are never upscaled past the source image (retina 2x included).
+- GIFs are output as a plain `<img>` of the original upload and never processed:
+  resizing an animated GIF resizes every frame (minutes and gigabytes for a
+  750px banner) and would lose the animation anyway.
 - ImageMagick runs single-threaded and keeps its temp files in the work
   directory, which an hourly cron job cleans.
 
