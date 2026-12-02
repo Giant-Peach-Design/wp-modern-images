@@ -63,6 +63,9 @@ class ImageProcessor
                 'driver' => extension_loaded('imagick') ? 'imagick' : 'gd',
                 'temp_dir' => $this->cache->getWorkDir('tmp'),
                 'max_image_size' => (int) apply_filters('gp_modern_images_max_image_size', 4096 * 4096),
+                // "<hash>.webp" rather than "<hash>", so the web server can
+                // serve cached variants directly with the right Content-Type.
+                'cache_with_file_extensions' => true,
             ]);
         }
 
