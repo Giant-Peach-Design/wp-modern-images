@@ -188,7 +188,13 @@ instead of in visitors' requests.
 
 ### Cache Directory
 
-By default, processed images are cached in `wp-content/cache/wp-modern-images/`.
+By default, processed images are cached in `wp-content/wp-modern-images-cache/`.
+
+Don't put the cache inside `wp-content/cache/`. Page-cache plugins treat that
+directory as their own: WP Super Cache's garbage collector deletes anything in
+it older than its cache lifetime, which throws away every built variant. (1.1.0
+and earlier used `wp-content/cache/wp-modern-images/`; that directory can be
+deleted after upgrading.)
 
 **Via constant:**
 ```php
@@ -206,7 +212,7 @@ add_filter('gp_modern_images_cache_path', function($path) {
 ### Work Directory
 
 Locks, temp files, failure markers and the pending queue live beside the cache
-in `wp-content/cache/wp-modern-images-work/`. Nothing links to it, but it is inside `wp-content`, so point it outside the web root if that matters to you. Override with
+in `wp-content/wp-modern-images-cache-work/`. Nothing links to it, but it is inside `wp-content`, so point it outside the web root if that matters to you. Override with
 `WP_MODERN_IMAGES_WORK_DIR` or the `gp_modern_images_work_path` filter.
 
 ### Signing Key

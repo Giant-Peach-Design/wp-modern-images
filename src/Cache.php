@@ -31,7 +31,12 @@ class Cache
         if (defined('WP_MODERN_IMAGES_CACHE_DIR')) {
             $path = WP_MODERN_IMAGES_CACHE_DIR;
         } else {
-            $path = WP_CONTENT_DIR . '/cache/wp-modern-images';
+            // Not under wp-content/cache/: page-cache plugins treat that whole
+            // directory as theirs. WP Super Cache's garbage collector deletes
+            // anything in it older than its cache lifetime (30 minutes by
+            // default), which wiped every built variant and forced constant
+            // rebuilds.
+            $path = WP_CONTENT_DIR . '/wp-modern-images-cache';
         }
 
         return apply_filters('gp_modern_images_cache_path', $path);
@@ -42,7 +47,7 @@ class Cache
         if (defined('WP_MODERN_IMAGES_CACHE_URL')) {
             $url = WP_MODERN_IMAGES_CACHE_URL;
         } else {
-            $url = content_url('/cache/wp-modern-images');
+            $url = content_url('/wp-modern-images-cache');
         }
 
         return apply_filters('gp_modern_images_cache_url', $url);

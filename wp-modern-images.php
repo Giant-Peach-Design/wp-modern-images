@@ -3,7 +3,7 @@
  * Plugin Name: WP Modern Images
  * Plugin URI: https://github.com/giantpeach/wp-modern-images
  * Description: Improved developer experience for working with WordPress media library images
- * Version: 1.1.0
+ * Version: 1.1.1
  * Author: Giant Peach
  * Author URI: https://giantpeach.agency
  * Text Domain: wp-modern-images
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('WP_MODERN_IMAGES_VERSION', '1.1.0');
+define('WP_MODERN_IMAGES_VERSION', '1.1.1');
 define('WP_MODERN_IMAGES_URL', plugin_dir_url(__FILE__));
 define('WP_MODERN_IMAGES_PATH', plugin_dir_path(__FILE__));
 
