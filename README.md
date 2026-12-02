@@ -184,7 +184,25 @@ Variants join the pending queue the first time a page renders them, so visit
 the page (or let traffic do it) and then run `warm` to build them from the CLI
 instead of in visitors' requests.
 
-## Configuration
+## Serving cached images from nginx (recommended)
+
+The `/img/` route works without any server config, but every image request
+then boots WordPress (~0.25s each). Cached variants are plain files with the
+right extension, so let nginx serve them directly and only send misses to PHP.
+Add this inside the site's `server {}` block, before the `location ~ \.php$`
+block. Adjust the path if the cache isn't in `<web root>/app/wp-modern-images-cache`
+(Bedrock); for standard WordPress it's `/wp-content/wp-modern-images-cache/`:
+
+```nginx
+# WP Modern Images: serve built variants from disk; misses go to WordPress.
+location ~ ^/img/(.+)$ {
+    access_log off;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    add_header X-Content-Type-Options "nosniff";
+    try_files /app/wp-modern-images-cache/$1 /index.php?$query_string;
+}
+```
+
 
 ### Cache Directory
 
